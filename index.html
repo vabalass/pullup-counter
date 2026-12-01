@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pull-up Board</title>
+<meta name="version" content="__VERSION__">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday office gym
+   IDEA chalkboard scoreboard next to the bar
+   PICTURE live camera with skeleton, bar line and huge rep number
+   COLOUR chalkboard green ground, chalk white ink, vermilion for reps
+   TYPE Sofia Sans Condensed + Instrument Sans
+   LAYOUT laptop: camera 60% left, board right; phone: stacked */
+:root{color-scheme:dark;--bg:#1b3a2e;--panel:#22483a;--line:#3d6656;--ink:#f4f1e8;--dim:#b9c7bd;--hot:#ff4a1c;--ok:#7be0a6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif;padding:16px max(3vw,16px) 32px}
+h1{font:800 clamp(32px,4vw,48px)/1.05 "Sofia Sans Condensed",sans-serif;letter-spacing:-.02em;margin:0 0 16px}
+h2{font:700 22px/1.1 "Sofia Sans Condensed",sans-serif;margin:0 0 10px}
+.grid{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+.cam{position:relative;background:#0c1a14;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+.big{position:absolute;right:20px;bottom:6px;font:800 clamp(96px,16vw,200px)/1 "Sofia Sans Condensed",sans-serif;color:var(--hot);paint-order:stroke;-webkit-text-stroke:6px #0c1a14}
+.who{position:absolute;left:16px;top:14px;background:#0c1a14cc;padding:6px 12px;border-radius:6px;font-weight:600}
+.who b{color:var(--ok)}
+.msg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:20px}
+button,input{font:inherit;font-size:16px;color:var(--ink);background:#0c1a14;border:1px solid var(--line);border-radius:6px;padding:8px 14px;min-height:44px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:default}
+button.hot{background:var(--hot);border-color:var(--hot);color:#fff;font-weight:600}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.row{display:grid;grid-template-columns:2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.n{font:800 28px/1 "Sofia Sans Condensed",sans-serif;white-space:nowrap}
+.rank{color:var(--dim);font-weight:600}
+.meter{height:6px;background:var(--hot);border-radius:3px;margin-top:4px}
+.set{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.set .t{color:var(--dim);font-size:14px;white-space:nowrap}
+.set button{min-height:34px;padding:4px 10px;font-size:14px}
+.empty,.hint{color:var(--dim);font-size:14px}
+details summary{cursor:pointer;color:var(--dim)}
+</style>
+</head>
+<body>
+<h1>Pull-up Board</h1>
+<div class="grid">
+  <section>
+    <div class="cam">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="msg" id="msg">Loading models… allow camera access when asked.</div>
+      <div class="who" id="who">Looking for a face…</div>
+      <div class="big" id="big">0</div>
+    </div>
+    <div class="bar">
+      <button id="minus" title="Undo a miscounted rep">−1</button>
+      <button id="plus" title="Add a missed rep">+1</button>
+      <span class="hint" id="state">Hang from the bar to start a set.</span>
+    </div>
+    <p class="hint">Camera in front, 2–3 m away, whole body and bar in view. A set ends 1.5 s after you let go.</p>
+  </section>
+  <aside>
+    <div class="panel">
+      <h2>Leaderboard</h2>
+      <div class="bar tabs" id="tabs">
+        <button data-r="today" aria-pressed="true">Today</button>
+        <button data-r="week" aria-pressed="false">This week</button>
+        <button data-r="all" aria-pressed="false">All time</button>
+      </div>
+      <div id="board"></div>
+    </div>
+    <div class="panel">
+      <h2>Recent sets</h2>
+      <div id="sets"></div>
+    </div>
+    <div class="panel">
+      <h2>People</h2>
+      <form class="bar" id="enrollForm">
+        <input id="name" placeholder="Name" maxlength="30" required>
+        <button class="hot" id="enrollBtn" disabled>Enroll face</button>
+      </form>
+      <p class="hint" id="enrollHint">Stand ~1 m from camera, look at it, turn head slightly while it captures.</p>
+      <div id="people"></div>
+      <details><summary>Backup</summary>
+        <div class="bar">
+          <button id="export">Export JSON</button>
+          <label class="hint">Import <input type="file" id="import" accept="application/json"></label>
+        </div>
+      </details>
+    </div>
+  </aside>
+</div>
+
+<script type="module">
+import { FilesetResolver, PoseLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+import * as faceapi from 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.esm.js';
+import { features, createCounter } from './counter.js?v=__VERSION__';
+
+const MATCH_DIST = 0.5, FACE_MS = 500, SEEN_MS = 5000, KEY = 'pullups.v1';
+const $ = id => document.getElementById(id);
+const video = $('video'), cv = $('overlay'), ctx = cv.getContext('2d');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// ---- storage ----
+let db = { people: [], sets: [] };
+try { db = JSON.parse(localStorage.getItem(KEY)) || db; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} render(); };
+const person = id => db.people.find(p => p.id === id);
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+// ---- render ----
+let range = 'today';
+function since(r) {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (r === 'week') d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return r === 'all' ? 0 : d.getTime();
+}
+function render() {
+  const from = since(range), tot = {};
+  for (const s of db.sets) if (s.personId && s.ts >= from) tot[s.personId] = (tot[s.personId] || 0) + s.reps;
+  const rows = Object.entries(tot).sort((a, b) => b[1] - a[1]);
+  const max = rows[0]?.[1] || 1;
+  $('board').innerHTML = rows.length ? rows.map(([id, n], i) => `<div class="row"><span class="rank">${i + 1}</span>
+    <div>${esc(person(id)?.name || '?')}<div class="meter" style="width:${(n / max) * 100}%"></div></div><span class="n">${n}</span></div>`).join('')
+    : '<p class="empty">No pull-ups yet in this period.</p>';
+
+  const opts = db.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  $('sets').innerHTML = db.sets.slice(-8).reverse().map(s => `<div class="set" data-id="${s.id}">
+    <span class="n">${s.reps}</span><span>${s.personId ? esc(person(s.personId)?.name || '?') :
+      `<select data-assign><option value="">Assign to…</option>${opts}</select>`}</span>
+    <span class="t">${new Date(s.ts).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+    <button data-del>Delete</button></div>`).join('') || '<p class="empty">Sets appear here when someone drops off the bar.</p>';
+
+  $('people').innerHTML = db.people.map(p => `<div class="set" data-pid="${p.id}"><span>${esc(p.name)}</span>
+    <span class="t">${p.descriptors.length} face samples</span><button data-more>Add samples</button><button data-rm>Remove</button></div>`).join('')
+    || '<p class="empty">Nobody enrolled yet.</p>';
+}
+$('tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  range = b.dataset.r;
+  for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b);
+  render();
+};
+$('sets').onclick = e => {
+  const id = e.target.closest('.set')?.dataset.id;
+  if (e.target.matches('[data-del]')) { db.sets = db.sets.filter(s => s.id !== id); save(); }
+};
+$('sets').onchange = e => {
+  const s = db.sets.find(s => s.id === e.target.closest('.set')?.dataset.id);
+  if (s && e.target.value) { s.personId = e.target.value; save(); }
+};
+$('people').onclick = e => {
+  const pid = e.target.closest('.set')?.dataset.pid;
+  if (e.target.matches('[data-rm]') && e.target.textContent === 'Remove') { e.target.textContent = 'Sure? Click again'; return; }
+  if (e.target.matches('[data-rm]')) { db.people = db.people.filter(p => p.id !== pid); db.sets.forEach(s => { if (s.personId === pid) s.personId = null; }); save(); }
+  if (e.target.matches('[data-more]')) enroll(person(pid));
+};
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(db)], { type: 'application/json' }));
+  a.download = `pullups-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+};
+$('import').onchange = async e => {
+  try { const d = JSON.parse(await e.target.files[0].text()); if (d.people && d.sets) { db = d; save(); } } catch { alert('Not a valid backup file'); }
+};
+
+// ---- face recognition ----
+let seen = { id: null, t: 0 }, streak = { id: null, n: 0 }, enrolling = false;
+async function descriptor() {
+  const r = await faceapi.detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
+    .withFaceLandmarks().withFaceDescriptor();
+  return r?.descriptor;
+}
+function match(desc) {
+  let best = { id: null, d: Infinity };
+  for (const p of db.people) for (const s of p.descriptors) {
+    const d = faceapi.euclideanDistance(desc, s);
+    if (d < best.d) best = { id: p.id, d };
+  }
+  return best.d < MATCH_DIST ? best.id : null;
+}
+async function faceTick() {
+  if (!enrolling && db.people.length) {
+    const d = await descriptor().catch(() => null);
+    const id = d ? match(d) : null;
+    streak = id && id === streak.id ? { id, n: streak.n + 1 } : { id, n: id ? 1 : 0 };
+    if (streak.n >= 2) seen = { id, t: performance.now() }; // two matches in a row = confident
+    if (active && !active.personId && streak.n >= 2) active.personId = id;
+  }
+  updateWho();
+  setTimeout(faceTick, FACE_MS);
+}
+async function enroll(p) {
+  enrolling = true; $('enrollBtn').disabled = true;
+  const got = [];
+  for (let i = 0; i < 20 && got.length < 6; i++) {
+    $('enrollHint').textContent = `Capturing… ${got.length}/6`;
+    const d = await descriptor().catch(() => null);
+    if (d) got.push(Array.from(d, v => +v.toFixed(4)));
+    await new Promise(r => setTimeout(r, 300));
+  }
+  enrolling = false; $('enrollBtn').disabled = false;
+  if (got.length < 3) { $('enrollHint').textContent = 'No clear face found. Move closer, better light, try again.'; return; }
+  if (!db.people.includes(p)) db.people.push(p);
+  p.descriptors.push(...got);
+  $('enrollHint').textContent = `Saved ${got.length} samples for ${p.name}.`;
+  save();
+}
+$('enrollForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim(); if (!name) return;
+  $('name').value = '';
+  enroll({ id: uid(), name, descriptors: [] });
+};
+
+// ---- pose + counting ----
+const counter = createCounter();
+let active = null; // current set: { personId }
+function updateWho() {
+  const id = active?.personId ?? (performance.now() - seen.t < SEEN_MS ? seen.id : null);
+  $('who').innerHTML = id ? `Counting for <b>${esc(person(id)?.name || '?')}</b>` : (db.people.length ? 'Unknown face' : 'Enroll someone →');
+}
+function handle(lm, t) {
+  const f = lm ? features(lm) : null;
+  for (const ev of counter.step(f, t)) {
+    if (ev.type === 'start') active = { personId: t - seen.t < SEEN_MS ? seen.id : null };
+    if (ev.type === 'end') {
+      if (ev.reps > 0) db.sets.push({ id: uid(), personId: active.personId, reps: ev.reps, ts: Date.now() });
+      active = null; save();
+    }
+  }
+  $('big').textContent = counter.reps;
+  $('state').textContent = { idle: 'Hang from the bar to start a set.', pending: 'Straighten your arms fully.',
+    down: 'Pull! Chin over the line.', up: 'Lower to a full hang.' }[counter.phase];
+  draw(lm, f);
+}
+function draw(lm, f) {
+  cv.width = video.videoWidth; cv.height = video.videoHeight;
+  if (!lm) return;
+  const W = cv.width, H = cv.height, P = i => [lm[i].x * W, lm[i].y * H];
+  ctx.lineWidth = 4; ctx.strokeStyle = '#f4f1e8';
+  for (const [a, b] of [[11, 13], [13, 15], [12, 14], [14, 16], [11, 12], [11, 23], [12, 24], [23, 24]]) {
+    ctx.beginPath(); ctx.moveTo(...P(a)); ctx.lineTo(...P(b)); ctx.stroke();
+  }
+  if (f?.onBar) {
+    ctx.strokeStyle = '#ff4a1c'; ctx.setLineDash([12, 8]);
+    ctx.beginPath(); ctx.moveTo(0, f.wristY * H); ctx.lineTo(W, f.wristY * H); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = f.chinY < f.wristY ? '#7be0a6' : '#ff4a1c';
+    ctx.beginPath(); ctx.arc(lm[0].x * W, f.chinY * H, 10, 0, 7); ctx.fill();
+  }
+}
+$('plus').onclick = () => { $('big').textContent = counter.adjust(1); };
+$('minus').onclick = () => { $('big').textContent = counter.adjust(-1); };
+
+// ---- auto-update: reload to a new deploy, only between sets ----
+const VERSION = document.querySelector('meta[name=version]').content;
+async function checkUpdate() {
+  try {
+    const { v } = await (await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' })).json();
+    if (v && v !== VERSION && counter.phase === 'idle') location.replace(`./?v=${v}`);
+  } catch {}
+}
+if (!VERSION.startsWith('__')) setInterval(checkUpdate, 60000); // skip in local dev
+
+// ---- boot ----
+render();
+try {
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+  await video.play();
+  const M = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
+  const [fileset] = await Promise.all([
+    FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'),
+    faceapi.nets.tinyFaceDetector.loadFromUri(M), faceapi.nets.faceLandmark68Net.loadFromUri(M), faceapi.nets.faceRecognitionNet.loadFromUri(M),
+  ]);
+  const pose = await PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task', delegate: 'GPU' },
+    runningMode: 'VIDEO', numPoses: 1,
+  });
+  $('msg').hidden = true; $('enrollBtn').disabled = false;
+  let lastT = -1;
+  const loop = () => {
+    if (video.currentTime !== lastT) {
+      lastT = video.currentTime;
+      const t = performance.now();
+      handle(pose.detectForVideo(video, t).landmarks[0], t);
+    }
+    requestAnimationFrame(loop);
+  };
+  loop(); faceTick();
+} catch (err) {
+  $('msg').textContent = `Could not start: ${err.message}. Open via http://localhost (not file://) and allow the camera.`;
+}
+</script>
+</body>
+</html>
