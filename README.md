@@ -19,4 +19,11 @@ Deploy = push to `main`. Open kiosks reload within ~60 s, only when no set is ru
 4. Settings → System → Power: screen and sleep "Never" when plugged in.
 5. Optional: Chrome Remote Desktop for remote access.
 
-Data (people, face samples, sets) lives in that browser's localStorage. Back up with Export JSON.
+## Results in Google Sheets
+
+1. New Google Sheet → Extensions → Apps Script → paste `sheet/Code.gs` → save.
+2. Deploy → New deployment → type Web app; Execute as: Me; Who has access: Anyone → Deploy → copy URL.
+3. On the kiosk: Manage → Google Sheet → paste URL → Save.
+
+Sets go to the "Sets" tab; leaderboard reads from it. Fix mistakes by editing rows.
+Face samples stay in the browser only. Back them up with Export JSON.
